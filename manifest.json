@@ -1,0 +1,18 @@
+{
+  "name": "Personal Stylist — Wardrobe",
+  "short_name": "Wardrobe",
+  "description": "Mobile-first personal wardrobe manager and outfit stylist.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#09090b",
+  "theme_color": "#09090b",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

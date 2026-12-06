@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#09090b" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Personal Stylist — Wardrobe</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+</head>
+<body class="bg-zinc-950 text-zinc-100 antialiased selection:bg-zinc-700 selection:text-white">
+  <div class="max-w-md mx-auto min-h-screen flex flex-col relative border-x border-zinc-900 bg-zinc-950">
+    <!-- Top App Header -->
+    <header class="sticky top-0 z-20 bg-zinc-950/90 backdrop-blur-md border-b border-zinc-800 px-4 py-3.5 flex items-center justify-between">
+      <div>
+        <h1 id="header-title" class="text-lg font-semibold tracking-tight text-white">Wardrobe</h1>
+        <p id="header-subtitle" class="text-xs text-zinc-400">0 items</p>
+      </div>
+      <span id="status-toast" class="hidden text-xs font-medium px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30"></span>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-1 pb-24">
+      <!-- Wardrobe Tab -->
+      <section id="view-wardrobe" class="px-4 pt-3">
+        <!-- Category Filter Pills -->
+        <div id="category-pills" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-3" role="tablist" aria-label="Garment categories">
+          <button type="button" data-cat="all" class="cat-pill shrink-0 px-3.5 py-1.5 rounded-full text-xs font-medium transition-colors bg-white text-zinc-950">All</button>
+          <button type="button" data-cat="top" class="cat-pill shrink-0 px-3.5 py-1.5 rounded-full text-xs font-medium transition-colors bg-zinc-900 text-zinc-300 border border-zinc-800 hover:border-zinc-700">Top</button>
+          <button type="button" data-cat="bottom" class="cat-pill shrink-0 px-3.5 py-1.5 rounded-full text-xs font-medium transition-colors bg-zinc-900 text-zinc-300 border border-zinc-800 hover:border-zinc-700">Bottom</button>
+          <button type="button" data-cat="outerwear" class="cat-pill shrink-0 px-3.5 py-1.5 rounded-full text-xs font-medium transition-colors bg-zinc-900 text-zinc-300 border border-zinc-800 hover:border-zinc-700">Outerwear</button>
+          <button type="button" data-cat="footwear" class="cat-pill shrink-0 px-3.5 py-1.5 rounded-full text-xs font-medium transition-colors bg-zinc-900 text-zinc-300 border border-zinc-800 hover:border-zinc-700">Footwear</button>
+          <button type="button" data-cat="accessory" class="cat-pill shrink-0 px-3.5 py-1.5 rounded-full text-xs font-medium transition-colors bg-zinc-900 text-zinc-300 border border-zinc-800 hover:border-zinc-700">Accessory</button>
+        </div>
+
+        <!-- 2-Column Photo Grid -->
+        <div id="wardrobe-grid" class="grid grid-cols-2 gap-3 pt-1"></div>
+
+        <!-- Empty State -->
+        <div id="wardrobe-empty" class="hidden py-16 px-6 text-center">
+          <div class="w-12 h-12 rounded-2xl bg-zinc-900 border border-zinc-800 flex items-center justify-center mx-auto mb-3 text-zinc-400">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+            </svg>
+          </div>
+          <p class="text-sm font-medium text-zinc-200">No garments yet</p>
+          <p class="text-xs text-zinc-500 mt-1">Tap the + button below to photograph and catalog your first piece.</p>
+        </div>
+      </section>
+
+      <!-- Style Me Tab (Placeholder) -->
+      <section id="view-style-me" class="hidden px-4 pt-12 text-center">
+        <div class="rounded-2xl bg-zinc-900/70 border border-zinc-800 p-6">
+          <div class="w-12 h-12 rounded-2xl bg-zinc-800 flex items-center justify-center mx-auto mb-4 text-zinc-200">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904 9 18.75l-.813-2.846a4.5 4.5 0 0 0-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 0 0 3.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 0 0 3.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 0 0-3.09 3.09ZM18.259 8.715 18 9.75l-.259-1.035a3.375 3.375 0 0 0-2.455-2.456L14.25 6l1.036-.259a3.375 3.375 0 0 0 2.455-2.456L18 2.25l.259 1.035a3.375 3.375 0 0 0 2.456 2.456L21.75 6l-1.035.259a3.375 3.375 0 0 0-2.456 2.456Z" />
+            </svg>
+          </div>
+          <h2 class="text-base font-semibold text-white">Style Me — Coming Soon</h2>
+          <p class="text-xs text-zinc-400 mt-2 leading-relaxed">
+            Weather-aware outfit recommendations based on your Home City, garment warmth, formality, and color roles will live here in Stage 2.
+          </p>
+        </div>
+      </section>
+
+      <!-- Settings Tab -->
+      <section id="view-settings" class="hidden px-4 pt-4 space-y-5">
+        <div class="rounded-2xl bg-zinc-900/70 border border-zinc-800 p-4 space-y-3">
+          <div>
+            <label for="input-home-city" class="block text-sm font-medium text-zinc-100">Home City</label>
+            <p class="text-xs text-zinc-400 mt-0.5">Saved locally for weather-based outfit suggestions.</p>
+          </div>
+          <div class="flex gap-2">
+            <input
+              id="input-home-city"
+              type="text"
+              placeholder="e.g. Tokyo, London, New York"
+              class="flex-1 rounded-xl bg-zinc-950 border border-zinc-800 px-3 py-2 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-zinc-500"
+            />
+            <button
+              id="btn-save-city"
+              type="button"
+              class="px-4 py-2 rounded-xl bg-white text-zinc-950 text-sm font-medium hover:bg-zinc-200 transition-colors"
+            >
+              Save
+            </button>
+          </div>
+        </div>
+
+        <div class="rounded-2xl bg-zinc-900/70 border border-zinc-800 p-4 space-y-3">
+          <div>
+            <h2 class="text-sm font-medium text-zinc-100">Wardrobe Backup</h2>
+            <p class="text-xs text-zinc-400 mt-0.5">Export or restore your full IndexedDB database, including compressed garment photos.</p>
+          </div>
+          <div class="grid grid-cols-1 gap-2.5 pt-1">
+            <button
+              id="btn-export-json"
+              type="button"
+              class="w-full py-2.5 px-4 rounded-xl bg-zinc-100 text-zinc-950 text-sm font-medium hover:bg-white transition-colors"
+            >
+              Export Wardrobe (JSON)
+            </button>
+            <button
+              id="btn-import-json"
+              type="button"
+              class="w-full py-2.5 px-4 rounded-xl bg-zinc-950 text-zinc-100 text-sm font-medium border border-zinc-700 hover:border-zinc-500 transition-colors"
+            >
+              Import Wardrobe (JSON)
+            </button>
+            <input id="input-import-file" type="file" accept="application/json,.json" class="hidden" />
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Floating Action Button (Wardrobe only) -->
+    <button
+      id="fab-add-item"
+      type="button"
+      aria-label="Add garment"
+      class="fixed bottom-20 right-4 sm:right-[calc(50%-13rem)] z-30 w-14 h-14 rounded-full bg-white text-zinc-950 shadow-lg shadow-black/60 flex items-center justify-center hover:bg-zinc-200 active:scale-95 transition-all"
+    >
+      <svg xmlns="http://www.w3.org/2000/svg" class="w-7 h-7" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.25">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+      </svg>
+    </button>
+
+    <!-- Fixed Bottom Navigation Bar -->
+    <nav class="fixed bottom-0 left-0 right-0 max-w-md mx-auto z-30 bg-zinc-950/95 backdrop-blur-md border-t border-zinc-800 px-2 py-1.5 grid grid-cols-3 gap-1" aria-label="Primary navigation">
+      <button type="button" data-tab="wardrobe" class="nav-tab flex flex-col items-center justify-center py-1.5 rounded-xl text-white">
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 mb-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6A2.25 2.25 0 0 1 6 3.75h2.25A2.25 2.25 0 0 1 10.5 6v2.25a2.25 2.25 0 0 1-2.25 2.25H6a2.25 2.25 0 0 1-2.25-2.25V6ZM3.75 15.75A2.25 2.25 0 0 1 6 13.5h2.25a2.25 2.25 0 0 1 2.25 2.25V18a2.25 2.25 0 0 1-2.25 2.25H6A2.25 2.25 0 0 1 3.75 18v-2.25ZM13.5 6a2.25 2.25 0 0 1 2.25-2.25H18A2.25 2.25 0 0 1 20.25 6v2.25A2.25 2.25 0 0 1 18 10.5h-2.25a2.25 2.25 0 0 1-2.25-2.25V6ZM13.5 15.75a2.25 2.25 0 0 1 2.25-2.25H18a2.25 2.25 0 0 1 2.25 2.25V18A2.25 2.25 0 0 1 18 20.25h-2.25A2.25 2.25 0 0 1 13.5 18v-2.25Z" />
+        </svg>
+        <span class="text-[11px] font-medium">Wardrobe</span>
+      </button>
+      <button type="button" data-tab="style-me" class="nav-tab flex flex-col items-center justify-center py-1.5 rounded-xl text-zinc-500 hover:text-zinc-300">
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 mb-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904 9 18.75l-.813-2.846a4.5 4.5 0 0 0-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 0 0 3.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 0 0 3.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 0 0-3.09 3.09Z" />
+        </svg>
+        <span class="text-[11px] font-medium">Style Me</span>
+      </button>
+      <button type="button" data-tab="settings" class="nav-tab flex flex-col items-center justify-center py-1.5 rounded-xl text-zinc-500 hover:text-zinc-300">
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 mb-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9.594 3.94c.09-.542.56-.94 1.11-.94h2.593c.55 0 1.02.398 1.11.94l.213 1.281c.063.374.313.686.645.87.074.04.147.083.22.127.325.196.72.257 1.075.124l1.217-.456a1.125 1.125 0 0 1 1.37.49l1.296 2.247a1.125 1.125 0 0 1-.26 1.431l-1.003.827c-.293.241-.438.613-.43.992a7.723 7.723 0 0 1 0 .255c-.008.378.137.75.43.991l1.004.827c.424.35.534.955.26 1.43l-1.298 2.247a1.125 1.125 0 0 1-1.369.491l-1.217-.456c-.355-.133-.75-.072-1.076.124a6.47 6.47 0 0 1-.22.128c-.331.183-.581.495-.644.869l-.213 1.281c-.09.543-.56.94-1.11.94h-2.594c-.55 0-1.019-.398-1.11-.94l-.213-1.281c-.062-.374-.312-.686-.644-.87a6.52 6.52 0 0 1-.22-.127c-.325-.196-.72-.257-1.076-.124l-1.217.456a1.125 1.125 0 0 1-1.369-.49l-1.297-2.247a1.125 1.125 0 0 1 .26-1.431l1.004-.827c.292-.24.437-.613.43-.991a6.932 6.932 0 0 1 0-.255c.007-.38-.138-.751-.43-.992l-1.004-.827a1.125 1.125 0 0 1-.26-1.43l1.297-2.247a1.125 1.125 0 0 1 1.37-.491l1.216.456c.356.133.751.072 1.076-.124.072-.044.146-.086.22-.128.332-.183.582-.495.644-.869l.214-1.28Z" />
+          <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
+        </svg>
+        <span class="text-[11px] font-medium">Settings</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Add Item Modal -->
+  <div id="modal-add-item" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center">
+    <div class="w-full max-w-md bg-zinc-950 border-t sm:border border-zinc-800 rounded-t-3xl sm:rounded-3xl max-h-[92vh] flex flex-col">
+      <div class="flex items-center justify-between px-5 py-4 border-b border-zinc-800">
+        <h2 class="text-base font-semibold text-white">Add Garment</h2>
+        <button id="btn-close-add" type="button" class="text-zinc-400 hover:text-white text-sm font-medium px-2 py-1">Cancel</button>
+      </div>
+
+      <form id="form-add-item" class="p-5 space-y-4 overflow-y-auto">
+        <!-- Photo Picker -->
+        <div>
+          <label class="block text-xs font-medium text-zinc-300 mb-1.5">Photo</label>
+          <label for="input-photo" class="block cursor-pointer rounded-2xl border border-dashed border-zinc-700 bg-zinc-900/60 hover:border-zinc-500 transition-colors overflow-hidden">
+            <div id="photo-preview-placeholder" class="py-8 px-4 text-center">
+              <p class="text-sm font-medium text-zinc-200">Tap to capture or upload photo</p>
+              <p class="text-xs text-zinc-500 mt-1">Resized to 600px max width (JPEG 0.75)</p>
+            </div>
+            <img id="photo-preview-img" src="" alt="Garment preview" class="hidden w-full h-48 object-cover" />
+          </label>
+          <input id="input-photo" type="file" accept="image/*" capture="environment" class="hidden" />
+        </div>
+
+        <!-- Name -->
+        <div>
+          <label for="input-name" class="block text-xs font-medium text-zinc-300 mb-1">Name *</label>
+          <input id="input-name" name="name" type="text" required placeholder="e.g. Heavyweight Navy Tee" class="w-full rounded-xl bg-zinc-900 border border-zinc-800 px-3 py-2 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-zinc-500" />
+        </div>
+
+        <!-- Category & Fit -->
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="input-cat" class="block text-xs font-medium text-zinc-300 mb-1">Category</label>
+            <select id="input-cat" name="cat" class="w-full rounded-xl bg-zinc-900 border border-zinc-800 px-3 py-2 text-sm text-white focus:outline-none focus:border-zinc-500">
+              <option value="top">Top</option>
+              <option value="bottom">Bottom</option>
+              <option value="outerwear">Outerwear</option>
+              <option value="footwear">Footwear</option>
+              <option value="accessory">Accessory</option>
+            </select>
+          </div>
+          <div>
+            <label for="input-fit" class="block text-xs font-medium text-zinc-300 mb-1">Fit</label>
+            <select id="input-fit" name="fit" class="w-full rounded-xl bg-zinc-900 border border-zinc-800 px-3 py-2 text-sm text-white focus:outline-none focus:border-zinc-500">
+              <option value="slim">Slim</option>
+              <option value="regular" selected>Regular</option>
+              <option value="relaxed">Relaxed</option>
+              <option value="boxy">Boxy</option>
+              <option value="chunky">Chunky</option>
+              <option value="sleek">Sleek</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Color & Color Role -->
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="input-color" class="block text-xs font-medium text-zinc-300 mb-1">Color *</label>
+            <input id="input-color" name="color" type="text" required placeholder="e.g. Navy" class="w-full rounded-xl bg-zinc-900 border border-zinc-800 px-3 py-2 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-zinc-500" />
+          </div>
+          <div>
+            <label for="input-color-role" class="block text-xs font-medium text-zinc-300 mb-1">Color Role</label>
+            <select id="input-color-role" name="colorRole" class="w-full rounded-xl bg-zinc-900 border border-zinc-800 px-3 py-2 text-sm text-white focus:outline-none focus:border-zinc-500">
+              <option value="neutral">Neutral</option>
+              <option value="earth">Earth</option>
+              <option value="accent">Accent</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Texture -->
+        <div>
+          <label for="input-texture" class="block text-xs font-medium text-zinc-300 mb-1">Texture / Fabric</label>
+          <input id="input-texture" name="texture" type="text" placeholder="e.g. Cotton jersey, Raw denim, Wool" class="w-full rounded-xl bg-zinc-900 border border-zinc-800 px-3 py-2 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-zinc-500" />
+        </div>
+
+        <!-- Warmth & Formality (1-5) -->
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="input-warmth" class="block text-xs font-medium text-zinc-300 mb-1">Warmth (1–5)</label>
+            <input id="input-warmth" name="warmth" type="number" min="1" max="5" value="3" class="w-full rounded-xl bg-zinc-900 border border-zinc-800 px-3 py-2 text-sm text-white focus:outline-none focus:border-zinc-500" />
+          </div>
+          <div>
+            <label for="input-formality" class="block text-xs font-medium text-zinc-300 mb-1">Formality (1–5)</label>
+            <input id="input-formality" name="formality" type="number" min="1" max="5" value="3" class="w-full rounded-xl bg-zinc-900 border border-zinc-800 px-3 py-2 text-sm text-white focus:outline-none focus:border-zinc-500" />
+          </div>
+        </div>
+
+        <!-- Rain Safe -->
+        <label class="flex items-center justify-between rounded-xl bg-zinc-900 border border-zinc-800 px-3.5 py-2.5 cursor-pointer">
+          <span class="text-sm text-zinc-200">Rain Safe</span>
+          <input id="input-rain-safe" name="rainSafe" type="checkbox" class="w-4 h-4 accent-white rounded" />
+        </label>
+
+        <button type="submit" class="w-full py-3 rounded-xl bg-white text-zinc-950 font-semibold text-sm hover:bg-zinc-200 transition-colors">
+          Save to Wardrobe
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Item Detail Modal -->
+  <div id="modal-detail" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center">
+    <div class="w-full max-w-md bg-zinc-950 border-t sm:border border-zinc-800 rounded-t-3xl sm:rounded-3xl max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="flex items-center justify-between px-5 py-4 border-b border-zinc-800">
+        <h2 id="detail-title" class="text-base font-semibold text-white truncate pr-4">Garment Details</h2>
+        <button id="btn-close-detail" type="button" class="text-zinc-400 hover:text-white text-sm font-medium px-2 py-1">Close</button>
+      </div>
+      <div class="overflow-y-auto p-5 space-y-4">
+        <div id="detail-image-wrap" class="rounded-2xl overflow-hidden bg-zinc-900 border border-zinc-800 aspect-[4/3] flex items-center justify-center">
+          <img id="detail-image" src="" alt="" class="w-full h-full object-cover hidden" />
+          <span id="detail-no-image" class="text-xs text-zinc-500">No photo attached</span>
+        </div>
+
+        <div id="detail-badges" class="flex flex-wrap gap-2"></div>
+
+        <dl class="grid grid-cols-2 gap-2.5 text-xs">
+          <div class="rounded-xl bg-zinc-900 border border-zinc-800 p-3">
+            <dt class="text-zinc-500">Category</dt>
+            <dd id="detail-cat" class="text-zinc-100 font-medium capitalize mt-0.5"></dd>
+          </div>
+          <div class="rounded-xl bg-zinc-900 border border-zinc-800 p-3">
+            <dt class="text-zinc-500">Fit</dt>
+            <dd id="detail-fit" class="text-zinc-100 font-medium capitalize mt-0.5"></dd>
+          </div>
+          <div class="rounded-xl bg-zinc-900 border border-zinc-800 p-3">
+            <dt class="text-zinc-500">Texture</dt>
+            <dd id="detail-texture" class="text-zinc-100 font-medium mt-0.5"></dd>
+          </div>
+          <div class="rounded-xl bg-zinc-900 border border-zinc-800 p-3">
+            <dt class="text-zinc-500">Wear Count</dt>
+            <dd id="detail-wear-count" class="text-zinc-100 font-medium mt-0.5"></dd>
+          </div>
+          <div class="rounded-xl bg-zinc-900 border border-zinc-800 p-3">
+            <dt class="text-zinc-500">Warmth</dt>
+            <dd id="detail-warmth" class="text-zinc-100 font-medium mt-0.5"></dd>
+          </div>
+          <div class="rounded-xl bg-zinc-900 border border-zinc-800 p-3">
+            <dt class="text-zinc-500">Formality</dt>
+            <dd id="detail-formality" class="text-zinc-100 font-medium mt-0.5"></dd>
+          </div>
+        </dl>
+
+        <button id="btn-delete-item" type="button" class="w-full py-2.5 rounded-xl bg-red-500/15 text-red-400 border border-red-500/30 text-sm font-medium hover:bg-red-500/25 transition-colors">
+          Delete Garment
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
