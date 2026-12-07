@@ -5,8 +5,16 @@ import {
   clearAndImportItems,
   compressImage
 } from "./db.js";
+import {
+  DEFAULT_GEMINI_MODEL,
+  normalizeModelId,
+  analyzeGarmentImage,
+  testGeminiApiKey
+} from "./gemini.js";
 
 const HOME_CITY_KEY = "wardrobe_home_city";
+const GEMINI_API_KEY_STORAGE_KEY = "wardrobe_gemini_api_key";
+const GEMINI_MODEL_STORAGE_KEY = "wardrobe_gemini_model_id";
 
 const state = {
   items: [],
@@ -37,6 +45,20 @@ const els = {
   inputPhoto: document.getElementById("input-photo"),
   photoPreviewPlaceholder: document.getElementById("photo-preview-placeholder"),
   photoPreviewImg: document.getElementById("photo-preview-img"),
+  aiAnalyzingBanner: document.getElementById("ai-analyzing-banner"),
+  aiAnalyzingText: document.getElementById("ai-analyzing-text"),
+  btnCancelAi: document.getElementById("btn-cancel-ai"),
+  aiNoticeBanner: document.getElementById("ai-notice-banner"),
+  inputName: document.getElementById("input-name"),
+  inputCat: document.getElementById("input-cat"),
+  inputFit: document.getElementById("input-fit"),
+  inputColor: document.getElementById("input-color"),
+  inputColorRole: document.getElementById("input-color-role"),
+  inputTexture: document.getElementById("input-texture"),
+  inputDescription: document.getElementById("input-description"),
+  inputWarmth: document.getElementById("input-warmth"),
+  inputFormality: document.getElementById("input-formality"),
+  inputRainSafe: document.getElementById("input-rain-safe"),
 
   modalDetail: document.getElementById("modal-detail"),
   btnCloseDetail: document.getElementById("btn-close-detail"),
@@ -50,10 +72,17 @@ const els = {
   detailWearCount: document.getElementById("detail-wear-count"),
   detailWarmth: document.getElementById("detail-warmth"),
   detailFormality: document.getElementById("detail-formality"),
+  detailDescription: document.getElementById("detail-description"),
   btnDeleteItem: document.getElementById("btn-delete-item"),
 
   inputHomeCity: document.getElementById("input-home-city"),
   btnSaveCity: document.getElementById("btn-save-city"),
+  inputGeminiKey: document.getElementById("input-gemini-key"),
+  inputGeminiModel: document.getElementById("input-gemini-model"),
+  btnSaveGemini: document.getElementById("btn-save-gemini"),
+  btnTestGemini: document.getElementById("btn-test-gemini"),
+  geminiTestStatus: document.getElementById("gemini-test-status"),
+  geminiTestMessage: document.getElementById("gemini-test-message"),
   btnExportJson: document.getElementById("btn-export-json"),
   btnImportJson: document.getElementById("btn-import-json"),
   inputImportFile: document.getElementById("input-import-file")
@@ -201,16 +230,38 @@ function renderWardrobeGrid() {
   }
 }
 
+let activeAnalyzeController = null;
+
+function setAnalyzingBannerVisible(visible, text = "Analyzing garment...") {
+  if (els.aiAnalyzingText) {
+    els.aiAnalyzingText.textContent = text;
+  }
+  els.aiAnalyzingBanner.hidden = !visible;
+  els.aiAnalyzingBanner.classList.toggle("hidden", !visible);
+}
+
+function cancelActiveAnalysis() {
+  if (activeAnalyzeController) {
+    activeAnalyzeController.abort();
+    activeAnalyzeController = null;
+  }
+  setAnalyzingBannerVisible(false);
+}
+
 function openAddModal() {
+  cancelActiveAnalysis();
   state.pendingImageBase64 = "";
   els.formAddItem.reset();
   els.photoPreviewImg.src = "";
   els.photoPreviewImg.classList.add("hidden");
   els.photoPreviewPlaceholder.classList.remove("hidden");
+  els.aiNoticeBanner.classList.add("hidden");
+  els.aiNoticeBanner.textContent = "";
   els.modalAddItem.classList.remove("hidden");
 }
 
 function closeAddModal() {
+  cancelActiveAnalysis();
   els.modalAddItem.classList.add("hidden");
 }
 
@@ -245,6 +296,7 @@ function openDetailModal(itemId) {
   els.detailWearCount.textContent = String(item.wearCount ?? 0);
   els.detailWarmth.textContent = `${item.warmth} / 5`;
   els.detailFormality.textContent = `${item.formality} / 5`;
+  els.detailDescription.textContent = item.description || "—";
 
   els.modalDetail.classList.remove("hidden");
 }
@@ -254,12 +306,35 @@ function closeDetailModal() {
   els.modalDetail.classList.add("hidden");
 }
 
+function showAiNotice(message) {
+  els.aiNoticeBanner.textContent = message;
+  els.aiNoticeBanner.classList.remove("hidden");
+}
+
+function populateGarmentForm(tags) {
+  if (tags.name) els.inputName.value = tags.name;
+  if (tags.cat) els.inputCat.value = tags.cat;
+  if (tags.fit) els.inputFit.value = tags.fit;
+  if (tags.color) els.inputColor.value = tags.color;
+  if (tags.colorRole) els.inputColorRole.value = tags.colorRole;
+  if (typeof tags.texture === "string") els.inputTexture.value = tags.texture;
+  if (typeof tags.description === "string") els.inputDescription.value = tags.description;
+  if (tags.warmth) els.inputWarmth.value = String(tags.warmth);
+  if (tags.formality) els.inputFormality.value = String(tags.formality);
+  els.inputRainSafe.checked = Boolean(tags.rainSafe);
+}
+
 async function handlePhotoSelected(event) {
   const file = event.target.files?.[0];
   if (!file) return;
 
+  cancelActiveAnalysis();
+  els.aiNoticeBanner.classList.add("hidden");
+  els.aiNoticeBanner.textContent = "";
+
+  let compressed = "";
   try {
-    const compressed = await compressImage(file, 600, 0.75);
+    compressed = await compressImage(file, 600, 0.75);
     state.pendingImageBase64 = compressed;
     els.photoPreviewImg.src = compressed;
     els.photoPreviewImg.classList.remove("hidden");
@@ -267,6 +342,39 @@ async function handlePhotoSelected(event) {
   } catch (err) {
     console.error("Image compression failed:", err);
     showToast("Could not process image");
+    return;
+  }
+
+  const apiKey = (localStorage.getItem(GEMINI_API_KEY_STORAGE_KEY) || "").trim();
+  const rawModel = localStorage.getItem(GEMINI_MODEL_STORAGE_KEY) || DEFAULT_GEMINI_MODEL;
+  const modelId = normalizeModelId(rawModel);
+
+  if (!apiKey) {
+    showAiNotice("No Gemini API key configured — fill garment fields manually.");
+    return;
+  }
+
+  const controller = new AbortController();
+  activeAnalyzeController = controller;
+  setAnalyzingBannerVisible(true, `Analyzing garment (${modelId})...`);
+
+  try {
+    const tags = await analyzeGarmentImage(compressed, apiKey, modelId, controller.signal);
+    if (activeAnalyzeController !== controller) return;
+    populateGarmentForm(tags);
+    showToast("Tags populated by AI");
+  } catch (err) {
+    if (err?.name === "AbortError") {
+      showAiNotice("AI tagging skipped — fill garment fields manually.");
+      return;
+    }
+    console.warn("Gemini auto-tagging failed:", err);
+    showAiNotice(`Auto-tagging unavailable (${err.message}). You can fill fields manually.`);
+  } finally {
+    if (activeAnalyzeController === controller) {
+      activeAnalyzeController = null;
+      setAnalyzingBannerVisible(false);
+    }
   }
 }
 
@@ -281,6 +389,7 @@ async function handleAddSubmit(event) {
     colorRole: formData.get("colorRole"),
     fit: formData.get("fit"),
     texture: formData.get("texture"),
+    description: formData.get("description"),
     warmth: Number(formData.get("warmth")),
     formality: Number(formData.get("formality")),
     rainSafe: formData.get("rainSafe") === "on",
@@ -320,12 +429,85 @@ async function handleDeleteSelected() {
 function loadSettings() {
   const savedCity = localStorage.getItem(HOME_CITY_KEY) || "";
   els.inputHomeCity.value = savedCity;
+
+  const savedKey = localStorage.getItem(GEMINI_API_KEY_STORAGE_KEY) || "";
+  const savedModel = localStorage.getItem(GEMINI_MODEL_STORAGE_KEY) || DEFAULT_GEMINI_MODEL;
+  els.inputGeminiKey.value = savedKey;
+  els.inputGeminiModel.value = savedModel;
 }
 
 function handleSaveCity() {
   const city = els.inputHomeCity.value.trim();
   localStorage.setItem(HOME_CITY_KEY, city);
   showToast(city ? `Saved ${city}` : "City cleared");
+}
+
+function setGeminiStatusBadge(stateType, text) {
+  els.geminiTestStatus.textContent = text;
+  els.geminiTestStatus.className = "shrink-0 px-2.5 py-0.5 rounded-full text-[11px] font-medium border";
+
+  if (stateType === "success") {
+    els.geminiTestStatus.classList.add("bg-emerald-500/15", "text-emerald-300", "border-emerald-500/30");
+  } else if (stateType === "error") {
+    els.geminiTestStatus.classList.add("bg-red-500/15", "text-red-300", "border-red-500/30");
+  } else {
+    els.geminiTestStatus.classList.add("bg-zinc-800", "text-zinc-300", "border-zinc-700");
+  }
+}
+
+function handleSaveGeminiSettings() {
+  const key = els.inputGeminiKey.value.trim();
+  const model = normalizeModelId(els.inputGeminiModel.value);
+  els.inputGeminiModel.value = model;
+
+  localStorage.setItem(GEMINI_API_KEY_STORAGE_KEY, key);
+  localStorage.setItem(GEMINI_MODEL_STORAGE_KEY, model);
+  if (els.geminiTestMessage) {
+    els.geminiTestMessage.textContent = `Saved model: ${model}`;
+    els.geminiTestMessage.classList.remove("hidden");
+  }
+  showToast(key ? "AI settings saved" : "API key cleared");
+}
+
+async function handleTestGeminiKey() {
+  const key = els.inputGeminiKey.value.trim();
+  const model = normalizeModelId(els.inputGeminiModel.value);
+  els.inputGeminiModel.value = model;
+
+  localStorage.setItem(GEMINI_API_KEY_STORAGE_KEY, key);
+  localStorage.setItem(GEMINI_MODEL_STORAGE_KEY, model);
+
+  if (!key) {
+    setGeminiStatusBadge("error", "Missing Key");
+    if (els.geminiTestMessage) {
+      els.geminiTestMessage.textContent = "Enter your Google AI Studio API key first.";
+      els.geminiTestMessage.classList.remove("hidden");
+    }
+    return;
+  }
+
+  els.btnTestGemini.disabled = true;
+  setGeminiStatusBadge("testing", "Testing...");
+  if (els.geminiTestMessage) {
+    els.geminiTestMessage.classList.add("hidden");
+  }
+  try {
+    await testGeminiApiKey(key, model);
+    setGeminiStatusBadge("success", "Connected");
+    if (els.geminiTestMessage) {
+      els.geminiTestMessage.textContent = `Verified connection to ${model}.`;
+      els.geminiTestMessage.classList.remove("hidden");
+    }
+  } catch (err) {
+    console.warn("Gemini API key test failed:", err);
+    setGeminiStatusBadge("error", "Error");
+    if (els.geminiTestMessage) {
+      els.geminiTestMessage.textContent = `${model}: ${err.message}`;
+      els.geminiTestMessage.classList.remove("hidden");
+    }
+  } finally {
+    els.btnTestGemini.disabled = false;
+  }
 }
 
 async function handleExportJson() {
@@ -388,10 +570,21 @@ async function handleImportJson(event) {
 
 function registerServiceWorker() {
   if ("serviceWorker" in navigator) {
+    let hadController = Boolean(navigator.serviceWorker.controller);
+    let reloading = false;
+    navigator.serviceWorker.addEventListener("controllerchange", () => {
+      if (!hadController || reloading) return;
+      reloading = true;
+      window.location.reload();
+    });
+
     window.addEventListener("load", () => {
-      navigator.serviceWorker.register("./sw.js").catch((err) => {
-        console.warn("Service worker registration failed:", err);
-      });
+      navigator.serviceWorker
+        .register("./sw.js", { updateViaCache: "none" })
+        .then((reg) => reg.update().catch(() => {}))
+        .catch((err) => {
+          console.warn("Service worker registration failed:", err);
+        });
     });
   }
 }
@@ -407,6 +600,7 @@ function bindEvents() {
 
   els.fabAddItem.addEventListener("click", openAddModal);
   els.btnCloseAdd.addEventListener("click", closeAddModal);
+  els.btnCancelAi.addEventListener("click", cancelActiveAnalysis);
   els.inputPhoto.addEventListener("change", handlePhotoSelected);
   els.formAddItem.addEventListener("submit", handleAddSubmit);
 
@@ -414,6 +608,8 @@ function bindEvents() {
   els.btnDeleteItem.addEventListener("click", handleDeleteSelected);
 
   els.btnSaveCity.addEventListener("click", handleSaveCity);
+  els.btnSaveGemini.addEventListener("click", handleSaveGeminiSettings);
+  els.btnTestGemini.addEventListener("click", handleTestGeminiKey);
   els.btnExportJson.addEventListener("click", handleExportJson);
   els.btnImportJson.addEventListener("click", () => els.inputImportFile.click());
   els.inputImportFile.addEventListener("change", handleImportJson);

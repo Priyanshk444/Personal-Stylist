@@ -27,6 +27,7 @@ export function normalizeGarment(raw) {
     colorRole: String(raw.colorRole ?? "neutral").toLowerCase(),
     fit: String(raw.fit ?? "regular").toLowerCase(),
     texture: String(raw.texture ?? "").trim(),
+    description: String(raw.description ?? "").trim(),
     warmth: Math.min(5, Math.max(1, Number(raw.warmth) || 3)),
     formality: Math.min(5, Math.max(1, Number(raw.formality) || 3)),
     rainSafe: Boolean(raw.rainSafe),

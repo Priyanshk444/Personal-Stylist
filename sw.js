@@ -1,8 +1,9 @@
-const CACHE_NAME = "wardrobe-v1";
+const CACHE_NAME = "wardrobe-v7";
 const STATIC_ASSETS = [
   "./",
   "./index.html",
   "./db.js",
+  "./gemini.js",
   "./app.js",
   "./manifest.json",
   "./icon.svg"
@@ -35,12 +36,11 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
+  // Network-first for same-origin assets so updates take effect immediately,
+  // with cache fallback when offline.
   event.respondWith(
-    caches.match(request).then((cachedResponse) => {
-      if (cachedResponse) {
-        return cachedResponse;
-      }
-      return fetch(request).then((networkResponse) => {
+    fetch(request)
+      .then((networkResponse) => {
         if (
           networkResponse &&
           networkResponse.status === 200 &&
@@ -52,7 +52,7 @@ self.addEventListener("fetch", (event) => {
           });
         }
         return networkResponse;
-      });
-    })
+      })
+      .catch(() => caches.match(request))
   );
 });
