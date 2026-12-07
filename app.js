@@ -9,7 +9,8 @@ import {
   DEFAULT_GEMINI_MODEL,
   normalizeModelId,
   analyzeGarmentImage,
-  testGeminiApiKey
+  testGeminiApiKey,
+  generateOutfitRecommendations
 } from "./gemini.js";
 import {
   getWeatherForCity,
@@ -124,6 +125,12 @@ const els = {
   weatherSummaryPill: document.getElementById("weather-summary-pill"),
   shortlistCountPill: document.getElementById("shortlist-count-pill"),
   weatherErrorBanner: document.getElementById("weather-error-banner"),
+  outfitLoadingBanner: document.getElementById("outfit-loading-banner"),
+  outfitErrorBanner: document.getElementById("outfit-error-banner"),
+  outfitCardsList: document.getElementById("outfit-cards-list"),
+  completeOutfitCard: document.getElementById("complete-outfit-card"),
+  completeMissingItem: document.getElementById("complete-missing-item"),
+  completeMissingReason: document.getElementById("complete-missing-reason"),
   debugShortlistBadge: document.getElementById("debug-shortlist-badge"),
   debugShortlistJson: document.getElementById("debug-shortlist-json"),
 
@@ -745,6 +752,136 @@ function closeAnchorPicker() {
   els.modalAnchorPicker.classList.add("hidden");
 }
 
+function setOutfitLoadingVisible(visible) {
+  els.outfitLoadingBanner.hidden = !visible;
+  els.outfitLoadingBanner.classList.toggle("hidden", !visible);
+}
+
+async function handleWearOutfitToday(itemIds, buttonEl) {
+  const uniqueIds = [...new Set(itemIds)];
+  if (uniqueIds.length === 0) return;
+
+  buttonEl.disabled = true;
+  const todayIso = new Date().toISOString().slice(0, 10);
+  let updatedCount = 0;
+
+  try {
+    for (const id of uniqueIds) {
+      const idx = state.items.findIndex((item) => item.id === id);
+      if (idx === -1) continue;
+
+      const current = state.items[idx];
+      const updated = await addItem({
+        ...current,
+        wearCount: (Number(current.wearCount) || 0) + 1,
+        lastWorn: todayIso
+      });
+      state.items[idx] = updated;
+      updatedCount += 1;
+    }
+
+    renderWardrobeGrid();
+    updateHeader();
+    buttonEl.textContent = "Logged for Today ✓";
+    buttonEl.classList.remove("bg-white", "text-zinc-950", "hover:bg-zinc-200");
+    buttonEl.classList.add("bg-emerald-500/20", "text-emerald-300", "border", "border-emerald-500/40");
+    showToast(`Logged wear for ${updatedCount} ${updatedCount === 1 ? "item" : "items"}`);
+  } catch (err) {
+    console.error("Failed to log wear:", err);
+    buttonEl.disabled = false;
+    showToast("Could not update wear count");
+  }
+}
+
+function renderOutfitRecommendations(result) {
+  els.outfitCardsList.innerHTML = "";
+  const outfits = Array.isArray(result?.outfits) ? result.outfits : [];
+  const itemById = new Map(state.items.map((item) => [item.id, item]));
+
+  for (const outfit of outfits) {
+    const card = document.createElement("article");
+    card.className = "rounded-2xl bg-zinc-900/80 border border-zinc-800 p-4 space-y-3";
+
+    const title = document.createElement("h3");
+    title.className = "text-sm font-semibold text-white";
+    title.textContent = outfit.title;
+    card.appendChild(title);
+
+    // Garment thumbnails & names pulled directly from IndexedDB items
+    const itemsStrip = document.createElement("div");
+    itemsStrip.className = "grid grid-cols-3 gap-2";
+
+    for (const id of outfit.itemIds) {
+      const garment = itemById.get(id);
+      if (!garment) continue;
+
+      const tile = document.createElement("div");
+      tile.className = "rounded-xl bg-zinc-950 border border-zinc-800 overflow-hidden flex flex-col";
+
+      const imgWrap = document.createElement("div");
+      imgWrap.className = "aspect-square bg-zinc-900 flex items-center justify-center overflow-hidden";
+      if (garment.imageBase64) {
+        const img = document.createElement("img");
+        img.src = garment.imageBase64;
+        img.alt = garment.name;
+        img.className = "w-full h-full object-cover";
+        imgWrap.appendChild(img);
+      } else {
+        const fallback = document.createElement("span");
+        fallback.className = "text-[10px] uppercase text-zinc-500";
+        fallback.textContent = garment.cat;
+        imgWrap.appendChild(fallback);
+      }
+
+      const nameEl = document.createElement("p");
+      nameEl.className = "px-1.5 py-1 text-[11px] font-medium text-zinc-200 truncate";
+      nameEl.textContent = garment.name;
+
+      tile.appendChild(imgWrap);
+      tile.appendChild(nameEl);
+      itemsStrip.appendChild(tile);
+    }
+
+    card.appendChild(itemsStrip);
+
+    if (outfit.whyItWorks) {
+      const why = document.createElement("p");
+      why.className = "text-xs text-zinc-300 leading-relaxed";
+      why.textContent = outfit.whyItWorks;
+      card.appendChild(why);
+    }
+
+    if (outfit.stylingTip) {
+      const tipBox = document.createElement("div");
+      tipBox.className = "rounded-xl bg-zinc-950 border border-zinc-800 px-3 py-2 text-xs text-zinc-300";
+      const tipLabel = document.createElement("span");
+      tipLabel.className = "font-semibold text-zinc-100";
+      tipLabel.textContent = "Styling tip: ";
+      tipBox.appendChild(tipLabel);
+      tipBox.appendChild(document.createTextNode(outfit.stylingTip));
+      card.appendChild(tipBox);
+    }
+
+    const wearBtn = document.createElement("button");
+    wearBtn.type = "button";
+    wearBtn.className = "wear-today-btn w-full py-2.5 rounded-xl bg-white text-zinc-950 text-xs font-semibold hover:bg-zinc-200 transition-colors";
+    wearBtn.textContent = "Wear This Today";
+    wearBtn.addEventListener("click", () => handleWearOutfitToday(outfit.itemIds, wearBtn));
+    card.appendChild(wearBtn);
+
+    els.outfitCardsList.appendChild(card);
+  }
+
+  const missing = result?.completeTheOutfit;
+  if (missing?.missingItem) {
+    els.completeMissingItem.textContent = missing.missingItem;
+    els.completeMissingReason.textContent = missing.reason || "";
+    els.completeOutfitCard.classList.remove("hidden");
+  } else {
+    els.completeOutfitCard.classList.add("hidden");
+  }
+}
+
 async function handleRunPrefilter() {
   state.styleBrief.destinationCity = els.inputDestinationCity.value.trim();
   state.styleBrief.note = els.inputStyleNote.value.trim();
@@ -756,9 +893,13 @@ async function handleRunPrefilter() {
   const timing = state.styleBrief.goingLocally ? state.styleBrief.timing : "Right Now";
 
   els.btnRunPrefilter.disabled = true;
-  els.btnRunPrefilter.textContent = "Checking Weather & Filtering...";
+  els.btnRunPrefilter.textContent = "Checking Weather & Generating...";
   els.weatherErrorBanner.classList.add("hidden");
   els.weatherErrorBanner.textContent = "";
+  els.outfitErrorBanner.classList.add("hidden");
+  els.outfitErrorBanner.textContent = "";
+  els.outfitCardsList.innerHTML = "";
+  els.completeOutfitCard.classList.add("hidden");
 
   let weather = null;
   try {
@@ -777,9 +918,6 @@ async function handleRunPrefilter() {
     els.weatherSummaryPill.classList.add("hidden");
     els.weatherErrorBanner.textContent = err.message;
     els.weatherErrorBanner.classList.remove("hidden");
-  } finally {
-    els.btnRunPrefilter.disabled = false;
-    els.btnRunPrefilter.textContent = "Check Weather & Filter Wardrobe";
   }
 
   const shortlist = filterWardrobeForContext(state.items, state.styleBrief, weather);
@@ -801,6 +939,39 @@ async function handleRunPrefilter() {
 
   els.debugShortlistJson.textContent = JSON.stringify(debugPayload, null, 2);
   els.styleResultsPanel.classList.remove("hidden");
+
+  const apiKey = (localStorage.getItem(GEMINI_API_KEY_STORAGE_KEY) || "").trim();
+  const modelId = normalizeModelId(localStorage.getItem(GEMINI_MODEL_STORAGE_KEY) || DEFAULT_GEMINI_MODEL);
+
+  if (shortlist.length === 0) {
+    els.outfitErrorBanner.textContent = "No garments matched the weather and formality filters. Try adding more items or loosening your filters.";
+    els.outfitErrorBanner.classList.remove("hidden");
+    els.btnRunPrefilter.disabled = false;
+    els.btnRunPrefilter.textContent = "Generate Outfits";
+    return;
+  }
+
+  if (!apiKey) {
+    els.outfitErrorBanner.textContent = "Add your Google AI Studio API Key in Settings to generate AI outfit recommendations.";
+    els.outfitErrorBanner.classList.remove("hidden");
+    els.btnRunPrefilter.disabled = false;
+    els.btnRunPrefilter.textContent = "Generate Outfits";
+    return;
+  }
+
+  setOutfitLoadingVisible(true);
+  try {
+    const result = await generateOutfitRecommendations(shortlist, state.styleBrief, weather, apiKey, modelId);
+    renderOutfitRecommendations(result);
+  } catch (err) {
+    console.warn("Outfit generation failed:", err);
+    els.outfitErrorBanner.textContent = `Could not generate outfits (${err.message}).`;
+    els.outfitErrorBanner.classList.remove("hidden");
+  } finally {
+    setOutfitLoadingVisible(false);
+    els.btnRunPrefilter.disabled = false;
+    els.btnRunPrefilter.textContent = "Generate Outfits";
+  }
 }
 
 function bindEvents() {

@@ -249,3 +249,164 @@ export async function testGeminiApiKey(apiKey, modelId = DEFAULT_GEMINI_MODEL) {
   });
   return { ok: true };
 }
+
+export const OUTFIT_RESPONSE_SCHEMA = {
+  type: "OBJECT",
+  properties: {
+    outfits: {
+      type: "ARRAY",
+      description: "2 to 3 cohesive outfit recommendations built from the candidate item IDs",
+      items: {
+        type: "OBJECT",
+        properties: {
+          title: {
+            type: "STRING",
+            description: "Short, evocative outfit name (e.g., Crisp Monochrome Layers)"
+          },
+          itemIds: {
+            type: "ARRAY",
+            description: "IDs of garments from the provided candidate shortlist",
+            items: { type: "STRING" }
+          },
+          whyItWorks: {
+            type: "STRING",
+            description: "2 concise sentences explaining color and proportion balance"
+          },
+          stylingTip: {
+            type: "STRING",
+            description: "Actionable styling note (e.g., sleeve roll, French tuck, collar pop)"
+          }
+        },
+        required: ["title", "itemIds", "whyItWorks", "stylingTip"]
+      }
+    },
+    completeTheOutfit: {
+      type: "OBJECT",
+      description: "One specific garment or accessory not in the user's wardrobe that would elevate these looks or better handle the weather/commute",
+      properties: {
+        missingItem: { type: "STRING" },
+        reason: { type: "STRING" }
+      },
+      required: ["missingItem", "reason"]
+    }
+  },
+  required: ["outfits", "completeTheOutfit"]
+};
+
+/**
+ * Generates 2-3 outfit recommendations using lightweight metadata (no images).
+ * @param {Array<Record<string, unknown>>} candidates
+ * @param {Record<string, unknown>} brief
+ * @param {Record<string, unknown> | null} weather
+ * @param {string} apiKey
+ * @param {string} [modelId=DEFAULT_GEMINI_MODEL]
+ * @param {AbortSignal} [signal]
+ * @returns {Promise<{
+ *   outfits: Array<{ title: string, itemIds: string[], whyItWorks: string, stylingTip: string }>,
+ *   completeTheOutfit: { missingItem: string, reason: string }
+ * }>}
+ */
+export async function generateOutfitRecommendations(
+  candidates,
+  brief,
+  weather,
+  apiKey,
+  modelId = DEFAULT_GEMINI_MODEL,
+  signal
+) {
+  if (!Array.isArray(candidates) || candidates.length === 0) {
+    throw new Error("No candidate garments match this context.");
+  }
+
+  // Strip imageBase64 so only lightweight metadata JSON is sent to Gemini
+  const lightweightCandidates = candidates.map((item) => ({
+    id: item.id,
+    name: item.name,
+    cat: item.cat,
+    color: item.color,
+    colorRole: item.colorRole,
+    fit: item.fit,
+    texture: item.texture,
+    description: item.description || "",
+    warmth: item.warmth,
+    formality: item.formality,
+    rainSafe: Boolean(item.rainSafe),
+    wearCount: Number(item.wearCount ?? 0),
+    lastWorn: item.lastWorn ?? null
+  }));
+
+  const validIds = new Set(lightweightCandidates.map((c) => c.id));
+  const cleanModel = normalizeModelId(modelId);
+  const generationConfig = {
+    responseMimeType: "application/json",
+    responseSchema: OUTFIT_RESPONSE_SCHEMA
+  };
+  if (cleanModel.includes("2.5-flash")) {
+    generationConfig.thinkingConfig = { thinkingBudget: 0 };
+  }
+
+  const extraInstructions = [];
+  if (brief?.vibe === "Rotate My Closet") {
+    extraInstructions.push("CRITICAL: Vibe is 'Rotate My Closet' — prioritize items with the lowest wearCount.");
+  }
+  if (brief?.anchorItemId && validIds.has(brief.anchorItemId)) {
+    extraInstructions.push(`CRITICAL: Anchor item '${brief.anchorItemId}' MUST be included in EVERY outfit's itemIds.`);
+  }
+
+  const prompt = [
+    "You are an expert menswear stylist. Recommend 2 to 3 distinct outfits strictly using ONLY item IDs from the candidate shortlist below.",
+    "Enforce these 4 styling rules:",
+    "1) 60-30-10 color balance: max 3 visible colors per outfit; anchor with neutral or earth tones.",
+    "2) Proportion contrast: pair relaxed/boxy pieces with slim/regular ones.",
+    "3) Shoe weight matching: chunky shoes for heavy layers or wide pants; sleek shoes for light or tailored fits.",
+    "4) Texture mixing: vary textures when building single-color or tonal outfits.",
+    ...extraInstructions,
+    "",
+    `Style Brief: ${JSON.stringify(brief)}`,
+    `Weather Context: ${JSON.stringify(weather || { note: "Default mild weather 22C" })}`,
+    `Candidate Wardrobe Metadata (${lightweightCandidates.length} items): ${JSON.stringify(lightweightCandidates)}`
+  ].join("\n");
+
+  const payload = await callGenerateContent(
+    apiKey,
+    cleanModel,
+    {
+      contents: [{ parts: [{ text: prompt }] }],
+      generationConfig
+    },
+    signal
+  );
+
+  const parts = payload?.candidates?.[0]?.content?.parts || [];
+  const textPart = parts.find((part) => !part?.thought && typeof part?.text === "string")
+    || parts.find((part) => typeof part?.text === "string");
+  const rawText = textPart?.text;
+  if (!rawText) {
+    throw new Error("Gemini returned an empty outfit response.");
+  }
+
+  const cleanedJson = rawText.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
+  const parsed = JSON.parse(cleanedJson);
+
+  const outfits = (Array.isArray(parsed.outfits) ? parsed.outfits : []).slice(0, 3).map((outfit) => {
+    const filteredIds = (Array.isArray(outfit.itemIds) ? outfit.itemIds : []).filter((id) => validIds.has(id));
+    if (brief?.anchorItemId && validIds.has(brief.anchorItemId) && !filteredIds.includes(brief.anchorItemId)) {
+      filteredIds.unshift(brief.anchorItemId);
+    }
+    return {
+      title: String(outfit.title || "Curated Outfit").trim(),
+      itemIds: [...new Set(filteredIds)],
+      whyItWorks: String(outfit.whyItWorks || "").trim(),
+      stylingTip: String(outfit.stylingTip || "").trim()
+    };
+  });
+
+  const complete = parsed.completeTheOutfit || {};
+  return {
+    outfits,
+    completeTheOutfit: {
+      missingItem: String(complete.missingItem || "").trim(),
+      reason: String(complete.reason || "").trim()
+    }
+  };
+}
