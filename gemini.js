@@ -250,6 +250,62 @@ export async function testGeminiApiKey(apiKey, modelId = DEFAULT_GEMINI_MODEL) {
   return { ok: true };
 }
 
+/**
+ * Fetches Gemini models available to the provided API key that support generateContent.
+ * @param {string} apiKey
+ * @returns {Promise<Array<{ id: string, displayName: string }>>}
+ */
+export async function fetchAvailableGeminiModels(apiKey) {
+  const cleanKey = String(apiKey || "").trim();
+  if (!cleanKey) {
+    throw new Error("Google AI Studio API key is missing.");
+  }
+
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 15000);
+
+  try {
+    const response = await fetch(`${GEMINI_API_BASE}?pageSize=100`, {
+      method: "GET",
+      headers: {
+        "x-goog-api-key": cleanKey
+      },
+      signal: controller.signal
+    });
+
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      const apiMessage = payload?.error?.message || `HTTP ${response.status}`;
+      throw new Error(apiMessage);
+    }
+
+    const rawModels = Array.isArray(payload?.models) ? payload.models : [];
+    const models = rawModels
+      .filter((m) => {
+        const methods = Array.isArray(m?.supportedGenerationMethods) ? m.supportedGenerationMethods : [];
+        const name = String(m?.name || "").toLowerCase();
+        return methods.includes("generateContent") && name.includes("gemini");
+      })
+      .map((m) => {
+        const id = String(m.name || "").replace(/^models\//i, "");
+        return {
+          id,
+          displayName: String(m.displayName || id).trim()
+        };
+      })
+      .sort((a, b) => a.id.localeCompare(b.id));
+
+    return models;
+  } catch (err) {
+    if (err?.name === "AbortError") {
+      throw new Error("Model list request timed out");
+    }
+    throw err;
+  } finally {
+    clearTimeout(timeoutId);
+  }
+}
+
 export const OUTFIT_RESPONSE_SCHEMA = {
   type: "OBJECT",
   properties: {

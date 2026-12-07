@@ -10,7 +10,8 @@ import {
   normalizeModelId,
   analyzeGarmentImage,
   testGeminiApiKey,
-  generateOutfitRecommendations
+  generateOutfitRecommendations,
+  fetchAvailableGeminiModels
 } from "./gemini.js";
 import {
   getWeatherForCity,
@@ -98,6 +99,7 @@ const els = {
   btnSaveCity: document.getElementById("btn-save-city"),
   inputGeminiKey: document.getElementById("input-gemini-key"),
   inputGeminiModel: document.getElementById("input-gemini-model"),
+  btnRefreshModels: document.getElementById("btn-refresh-models"),
   btnSaveGemini: document.getElementById("btn-save-gemini"),
   btnTestGemini: document.getElementById("btn-test-gemini"),
   geminiTestStatus: document.getElementById("gemini-test-status"),
@@ -481,6 +483,75 @@ async function handleDeleteSelected() {
   }
 }
 
+function ensureModelOption(modelId) {
+  const cleanId = normalizeModelId(modelId);
+  const exists = Array.from(els.inputGeminiModel.options).some((opt) => opt.value === cleanId);
+  if (!exists) {
+    const opt = document.createElement("option");
+    opt.value = cleanId;
+    opt.textContent = cleanId;
+    els.inputGeminiModel.appendChild(opt);
+  }
+  els.inputGeminiModel.value = cleanId;
+}
+
+function populateModelSelect(models, preferredModelId) {
+  const current = normalizeModelId(preferredModelId || els.inputGeminiModel.value);
+  els.inputGeminiModel.innerHTML = "";
+
+  for (const model of models) {
+    const opt = document.createElement("option");
+    opt.value = model.id;
+    opt.textContent = model.displayName && model.displayName !== model.id
+      ? `${model.displayName} (${model.id})`
+      : model.id;
+    els.inputGeminiModel.appendChild(opt);
+  }
+
+  ensureModelOption(current);
+}
+
+async function refreshAvailableModels(apiKey, { silent = false } = {}) {
+  const key = String(apiKey || els.inputGeminiKey.value || "").trim();
+  if (!key) {
+    if (!silent && els.geminiTestMessage) {
+      els.geminiTestMessage.textContent = "Enter your API key first to load your plan's models.";
+      els.geminiTestMessage.classList.remove("hidden");
+    }
+    return;
+  }
+
+  if (els.btnRefreshModels) {
+    els.btnRefreshModels.disabled = true;
+    els.btnRefreshModels.textContent = "Loading...";
+  }
+
+  try {
+    const models = await fetchAvailableGeminiModels(key);
+    if (models.length > 0) {
+      populateModelSelect(models, els.inputGeminiModel.value);
+      if (!silent && els.geminiTestMessage) {
+        els.geminiTestMessage.textContent = `Loaded ${models.length} available models for your API key.`;
+        els.geminiTestMessage.classList.remove("hidden");
+      }
+      if (!silent) {
+        showToast(`Found ${models.length} models`);
+      }
+    }
+  } catch (err) {
+    console.warn("Could not fetch available Gemini models:", err);
+    if (!silent && els.geminiTestMessage) {
+      els.geminiTestMessage.textContent = `Could not load models: ${err.message}`;
+      els.geminiTestMessage.classList.remove("hidden");
+    }
+  } finally {
+    if (els.btnRefreshModels) {
+      els.btnRefreshModels.disabled = false;
+      els.btnRefreshModels.textContent = "Refresh Models";
+    }
+  }
+}
+
 function loadSettings() {
   const savedCity = localStorage.getItem(HOME_CITY_KEY) || "";
   els.inputHomeCity.value = savedCity;
@@ -488,7 +559,11 @@ function loadSettings() {
   const savedKey = localStorage.getItem(GEMINI_API_KEY_STORAGE_KEY) || "";
   const savedModel = localStorage.getItem(GEMINI_MODEL_STORAGE_KEY) || DEFAULT_GEMINI_MODEL;
   els.inputGeminiKey.value = savedKey;
-  els.inputGeminiModel.value = savedModel;
+  ensureModelOption(savedModel);
+
+  if (savedKey.trim()) {
+    refreshAvailableModels(savedKey, { silent: true });
+  }
 }
 
 function handleSaveCity() {
@@ -513,7 +588,7 @@ function setGeminiStatusBadge(stateType, text) {
 function handleSaveGeminiSettings() {
   const key = els.inputGeminiKey.value.trim();
   const model = normalizeModelId(els.inputGeminiModel.value);
-  els.inputGeminiModel.value = model;
+  ensureModelOption(model);
 
   localStorage.setItem(GEMINI_API_KEY_STORAGE_KEY, key);
   localStorage.setItem(GEMINI_MODEL_STORAGE_KEY, model);
@@ -522,6 +597,9 @@ function handleSaveGeminiSettings() {
     els.geminiTestMessage.classList.remove("hidden");
   }
   showToast(key ? "AI settings saved" : "API key cleared");
+  if (key) {
+    refreshAvailableModels(key, { silent: true });
+  }
 }
 
 async function handleTestGeminiKey() {
@@ -993,6 +1071,12 @@ function bindEvents() {
   els.btnDeleteItem.addEventListener("click", handleDeleteSelected);
 
   els.btnSaveCity.addEventListener("click", handleSaveCity);
+  els.btnRefreshModels.addEventListener("click", () => refreshAvailableModels());
+  els.inputGeminiModel.addEventListener("change", () => {
+    const model = normalizeModelId(els.inputGeminiModel.value);
+    localStorage.setItem(GEMINI_MODEL_STORAGE_KEY, model);
+    showToast(`Selected ${model}`);
+  });
   els.btnSaveGemini.addEventListener("click", handleSaveGeminiSettings);
   els.btnTestGemini.addEventListener("click", handleTestGeminiKey);
   els.btnExportJson.addEventListener("click", handleExportJson);
