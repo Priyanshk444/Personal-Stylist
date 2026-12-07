@@ -11,6 +11,10 @@ import {
   analyzeGarmentImage,
   testGeminiApiKey
 } from "./gemini.js";
+import {
+  getWeatherForCity,
+  filterWardrobeForContext
+} from "./weather.js";
 
 const HOME_CITY_KEY = "wardrobe_home_city";
 const GEMINI_API_KEY_STORAGE_KEY = "wardrobe_gemini_api_key";
@@ -21,7 +25,21 @@ const state = {
   activeTab: "wardrobe",
   activeCategory: "all",
   selectedItemId: null,
-  pendingImageBase64: ""
+  pendingImageBase64: "",
+  styleBrief: {
+    occasion: "Coffee / Casual",
+    formalityMin: 2,
+    formalityMax: 2,
+    indoorAC: false,
+    goingLocally: true,
+    timing: "Right Now",
+    destinationCity: "",
+    mode: "Single Outfit",
+    commute: "Cab / Car",
+    vibe: "Effortless & Neutral",
+    anchorItemId: null,
+    note: ""
+  }
 };
 
 const els = {
@@ -85,7 +103,33 @@ const els = {
   geminiTestMessage: document.getElementById("gemini-test-message"),
   btnExportJson: document.getElementById("btn-export-json"),
   btnImportJson: document.getElementById("btn-import-json"),
-  inputImportFile: document.getElementById("input-import-file")
+  inputImportFile: document.getElementById("input-import-file"),
+
+  occasionChips: document.querySelectorAll(".occasion-chip"),
+  btnLocalYes: document.getElementById("btn-local-yes"),
+  btnLocalNo: document.getElementById("btn-local-no"),
+  styleLocalPanel: document.getElementById("style-local-panel"),
+  styleAwayPanel: document.getElementById("style-away-panel"),
+  styleHomeCityHint: document.getElementById("style-home-city-hint"),
+  timingChips: document.querySelectorAll(".timing-chip"),
+  inputDestinationCity: document.getElementById("input-destination-city"),
+  modeChips: document.querySelectorAll(".mode-chip"),
+  commuteChips: document.querySelectorAll(".commute-chip"),
+  vibeChips: document.querySelectorAll(".vibe-chip"),
+  btnPickAnchor: document.getElementById("btn-pick-anchor"),
+  btnClearAnchor: document.getElementById("btn-clear-anchor"),
+  inputStyleNote: document.getElementById("input-style-note"),
+  btnRunPrefilter: document.getElementById("btn-run-prefilter"),
+  styleResultsPanel: document.getElementById("style-results-panel"),
+  weatherSummaryPill: document.getElementById("weather-summary-pill"),
+  shortlistCountPill: document.getElementById("shortlist-count-pill"),
+  weatherErrorBanner: document.getElementById("weather-error-banner"),
+  debugShortlistBadge: document.getElementById("debug-shortlist-badge"),
+  debugShortlistJson: document.getElementById("debug-shortlist-json"),
+
+  modalAnchorPicker: document.getElementById("modal-anchor-picker"),
+  btnCloseAnchor: document.getElementById("btn-close-anchor"),
+  anchorPickerList: document.getElementById("anchor-picker-list")
 };
 
 let toastTimer = null;
@@ -137,6 +181,10 @@ function setActiveTab(tab) {
     btn.classList.toggle("text-white", isActive);
     btn.classList.toggle("text-zinc-500", !isActive);
   });
+
+  if (tab === "style-me") {
+    refreshStyleHomeCityHint();
+  }
 
   updateHeader();
 }
@@ -589,6 +637,172 @@ function registerServiceWorker() {
   }
 }
 
+function setChipGroupActive(nodes, matchFn) {
+  nodes.forEach((node) => {
+    const isActive = matchFn(node);
+    node.classList.toggle("bg-white", isActive);
+    node.classList.toggle("text-zinc-950", isActive);
+    node.classList.toggle("border-white", isActive);
+    node.classList.toggle("bg-zinc-900", !isActive);
+    node.classList.toggle("text-zinc-300", !isActive);
+    node.classList.toggle("border-zinc-800", !isActive);
+  });
+}
+
+function refreshStyleHomeCityHint() {
+  const city = (localStorage.getItem(HOME_CITY_KEY) || "").trim();
+  els.styleHomeCityHint.textContent = city
+    ? `Using Home City: ${city}`
+    : "No Home City set — configure one in Settings or toggle No to enter a city.";
+}
+
+function setGoingLocally(isLocal) {
+  state.styleBrief.goingLocally = isLocal;
+  els.styleLocalPanel.classList.toggle("hidden", !isLocal);
+  els.styleAwayPanel.classList.toggle("hidden", isLocal);
+
+  els.btnLocalYes.classList.toggle("bg-white", isLocal);
+  els.btnLocalYes.classList.toggle("text-zinc-950", isLocal);
+  els.btnLocalYes.classList.toggle("text-zinc-400", !isLocal);
+
+  els.btnLocalNo.classList.toggle("bg-white", !isLocal);
+  els.btnLocalNo.classList.toggle("text-zinc-950", !isLocal);
+  els.btnLocalNo.classList.toggle("text-zinc-400", isLocal);
+
+  refreshStyleHomeCityHint();
+}
+
+function updateAnchorButtonUI() {
+  const anchor = state.items.find((item) => item.id === state.styleBrief.anchorItemId);
+  if (anchor) {
+    els.btnPickAnchor.textContent = `Anchor: ${anchor.name} (${anchor.cat})`;
+    els.btnClearAnchor.classList.remove("hidden");
+  } else {
+    state.styleBrief.anchorItemId = null;
+    els.btnPickAnchor.textContent = "Lock an Anchor Piece";
+    els.btnClearAnchor.classList.add("hidden");
+  }
+}
+
+function openAnchorPicker() {
+  els.anchorPickerList.innerHTML = "";
+  if (state.items.length === 0) {
+    const empty = document.createElement("p");
+    empty.className = "text-xs text-zinc-400 text-center py-6";
+    empty.textContent = "Add items to your Wardrobe first before locking an anchor piece.";
+    els.anchorPickerList.appendChild(empty);
+  } else {
+    for (const item of state.items) {
+      const row = document.createElement("button");
+      row.type = "button";
+      const isSelected = state.styleBrief.anchorItemId === item.id;
+      row.className = `w-full flex items-center gap-3 p-2.5 rounded-2xl border text-left transition-colors ${
+        isSelected
+          ? "bg-zinc-800 border-white"
+          : "bg-zinc-900/70 border-zinc-800 hover:border-zinc-600"
+      }`;
+      row.addEventListener("click", () => {
+        state.styleBrief.anchorItemId = item.id;
+        updateAnchorButtonUI();
+        closeAnchorPicker();
+      });
+
+      const thumbWrap = document.createElement("div");
+      thumbWrap.className = "w-11 h-11 rounded-xl bg-zinc-900 border border-zinc-800 overflow-hidden shrink-0 flex items-center justify-center";
+      if (item.imageBase64) {
+        const img = document.createElement("img");
+        img.src = item.imageBase64;
+        img.alt = item.name;
+        img.className = "w-full h-full object-cover";
+        thumbWrap.appendChild(img);
+      } else {
+        const span = document.createElement("span");
+        span.className = "text-[10px] text-zinc-500";
+        span.textContent = item.cat;
+        thumbWrap.appendChild(span);
+      }
+
+      const info = document.createElement("div");
+      info.className = "min-w-0 flex-1";
+      const title = document.createElement("p");
+      title.className = "text-xs font-semibold text-zinc-100 truncate";
+      title.textContent = item.name;
+      const sub = document.createElement("p");
+      sub.className = "text-[11px] text-zinc-400 capitalize";
+      sub.textContent = `${item.cat} • ${item.color || "Unspecified"} • Formality ${item.formality}`;
+      info.appendChild(title);
+      info.appendChild(sub);
+
+      row.appendChild(thumbWrap);
+      row.appendChild(info);
+      els.anchorPickerList.appendChild(row);
+    }
+  }
+  els.modalAnchorPicker.classList.remove("hidden");
+}
+
+function closeAnchorPicker() {
+  els.modalAnchorPicker.classList.add("hidden");
+}
+
+async function handleRunPrefilter() {
+  state.styleBrief.destinationCity = els.inputDestinationCity.value.trim();
+  state.styleBrief.note = els.inputStyleNote.value.trim();
+
+  const targetCity = state.styleBrief.goingLocally
+    ? (localStorage.getItem(HOME_CITY_KEY) || "").trim()
+    : state.styleBrief.destinationCity;
+
+  const timing = state.styleBrief.goingLocally ? state.styleBrief.timing : "Right Now";
+
+  els.btnRunPrefilter.disabled = true;
+  els.btnRunPrefilter.textContent = "Checking Weather & Filtering...";
+  els.weatherErrorBanner.classList.add("hidden");
+  els.weatherErrorBanner.textContent = "";
+
+  let weather = null;
+  try {
+    if (!targetCity) {
+      throw new Error(
+        state.styleBrief.goingLocally
+          ? "No Home City set in Settings. Using default 22°C clear weather."
+          : "Enter a Destination City. Using default 22°C clear weather."
+      );
+    }
+    weather = await getWeatherForCity(targetCity, timing);
+    els.weatherSummaryPill.textContent = weather.summaryText;
+    els.weatherSummaryPill.classList.remove("hidden");
+  } catch (err) {
+    console.warn("Weather lookup failed:", err);
+    els.weatherSummaryPill.classList.add("hidden");
+    els.weatherErrorBanner.textContent = err.message;
+    els.weatherErrorBanner.classList.remove("hidden");
+  } finally {
+    els.btnRunPrefilter.disabled = false;
+    els.btnRunPrefilter.textContent = "Check Weather & Filter Wardrobe";
+  }
+
+  const shortlist = filterWardrobeForContext(state.items, state.styleBrief, weather);
+  els.shortlistCountPill.textContent = `${shortlist.length} of ${state.items.length} candidates`;
+  els.debugShortlistBadge.textContent = `${shortlist.length} items`;
+
+  const sanitizedShortlist = shortlist.map(({ imageBase64, ...rest }) => ({
+    ...rest,
+    hasImage: Boolean(imageBase64)
+  }));
+
+  const debugPayload = {
+    brief: { ...state.styleBrief },
+    weather,
+    shortlistCount: shortlist.length,
+    totalWardrobeCount: state.items.length,
+    shortlist: sanitizedShortlist
+  };
+
+  els.debugShortlistJson.textContent = JSON.stringify(debugPayload, null, 2);
+  els.styleResultsPanel.classList.remove("hidden");
+}
+
 function bindEvents() {
   els.navTabs.forEach((btn) => {
     btn.addEventListener("click", () => setActiveTab(btn.dataset.tab));
@@ -613,6 +827,55 @@ function bindEvents() {
   els.btnExportJson.addEventListener("click", handleExportJson);
   els.btnImportJson.addEventListener("click", () => els.inputImportFile.click());
   els.inputImportFile.addEventListener("change", handleImportJson);
+
+  els.occasionChips.forEach((chip) => {
+    chip.addEventListener("click", () => {
+      state.styleBrief.occasion = chip.dataset.occasion;
+      state.styleBrief.formalityMin = Number(chip.dataset.fmin);
+      state.styleBrief.formalityMax = Number(chip.dataset.fmax);
+      state.styleBrief.indoorAC = chip.dataset.indoorAc === "true";
+      setChipGroupActive(els.occasionChips, (node) => node === chip);
+    });
+  });
+
+  els.btnLocalYes.addEventListener("click", () => setGoingLocally(true));
+  els.btnLocalNo.addEventListener("click", () => setGoingLocally(false));
+
+  els.timingChips.forEach((chip) => {
+    chip.addEventListener("click", () => {
+      state.styleBrief.timing = chip.dataset.timing;
+      setChipGroupActive(els.timingChips, (node) => node === chip);
+    });
+  });
+
+  els.modeChips.forEach((chip) => {
+    chip.addEventListener("click", () => {
+      state.styleBrief.mode = chip.dataset.mode;
+      setChipGroupActive(els.modeChips, (node) => node === chip);
+    });
+  });
+
+  els.commuteChips.forEach((chip) => {
+    chip.addEventListener("click", () => {
+      state.styleBrief.commute = chip.dataset.commute;
+      setChipGroupActive(els.commuteChips, (node) => node === chip);
+    });
+  });
+
+  els.vibeChips.forEach((chip) => {
+    chip.addEventListener("click", () => {
+      state.styleBrief.vibe = chip.dataset.vibe;
+      setChipGroupActive(els.vibeChips, (node) => node === chip);
+    });
+  });
+
+  els.btnPickAnchor.addEventListener("click", openAnchorPicker);
+  els.btnClearAnchor.addEventListener("click", () => {
+    state.styleBrief.anchorItemId = null;
+    updateAnchorButtonUI();
+  });
+  els.btnCloseAnchor.addEventListener("click", closeAnchorPicker);
+  els.btnRunPrefilter.addEventListener("click", handleRunPrefilter);
 }
 
 async function init() {

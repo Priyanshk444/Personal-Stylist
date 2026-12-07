@@ -1,9 +1,10 @@
-const CACHE_NAME = "wardrobe-v7";
+const CACHE_NAME = "wardrobe-v9";
 const STATIC_ASSETS = [
   "./",
   "./index.html",
   "./db.js",
   "./gemini.js",
+  "./weather.js",
   "./app.js",
   "./manifest.json",
   "./icon.svg"

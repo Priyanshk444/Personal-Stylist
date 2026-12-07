@@ -60,18 +60,129 @@
         </div>
       </section>
 
-      <!-- Style Me Tab (Placeholder) -->
-      <section id="view-style-me" class="hidden px-4 pt-12 text-center">
-        <div class="rounded-2xl bg-zinc-900/70 border border-zinc-800 p-6">
-          <div class="w-12 h-12 rounded-2xl bg-zinc-800 flex items-center justify-center mx-auto mb-4 text-zinc-200">
-            <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904 9 18.75l-.813-2.846a4.5 4.5 0 0 0-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 0 0 3.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 0 0 3.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 0 0-3.09 3.09ZM18.259 8.715 18 9.75l-.259-1.035a3.375 3.375 0 0 0-2.455-2.456L14.25 6l1.036-.259a3.375 3.375 0 0 0 2.455-2.456L18 2.25l.259 1.035a3.375 3.375 0 0 0 2.456 2.456L21.75 6l-1.035.259a3.375 3.375 0 0 0-2.456 2.456Z" />
-            </svg>
+      <!-- Style Me Tab -->
+      <section id="view-style-me" class="hidden px-4 pt-4 space-y-5">
+        <!-- Step 1: Occasion -->
+        <div class="space-y-2">
+          <p class="text-xs font-semibold uppercase tracking-wider text-zinc-400">1. Occasion</p>
+          <div id="chips-occasion" class="flex flex-wrap gap-2">
+            <button type="button" data-occasion="Errands / Chill" data-fmin="1" data-fmax="1" data-indoor-ac="false" class="style-chip occasion-chip px-3 py-1.5 rounded-full text-xs font-medium bg-zinc-900 text-zinc-300 border border-zinc-800 hover:border-zinc-600 transition-colors">Errands / Chill</button>
+            <button type="button" data-occasion="Coffee / Casual" data-fmin="2" data-fmax="2" data-indoor-ac="false" class="style-chip occasion-chip px-3 py-1.5 rounded-full text-xs font-medium bg-white text-zinc-950 border border-white transition-colors">Coffee / Casual</button>
+            <button type="button" data-occasion="Movies / Mall" data-fmin="2" data-fmax="2" data-indoor-ac="true" class="style-chip occasion-chip px-3 py-1.5 rounded-full text-xs font-medium bg-zinc-900 text-zinc-300 border border-zinc-800 hover:border-zinc-600 transition-colors">Movies / Mall</button>
+            <button type="button" data-occasion="Office / Work" data-fmin="3" data-fmax="3" data-indoor-ac="false" class="style-chip occasion-chip px-3 py-1.5 rounded-full text-xs font-medium bg-zinc-900 text-zinc-300 border border-zinc-800 hover:border-zinc-600 transition-colors">Office / Work</button>
+            <button type="button" data-occasion="Date / Lounge" data-fmin="3" data-fmax="4" data-indoor-ac="false" class="style-chip occasion-chip px-3 py-1.5 rounded-full text-xs font-medium bg-zinc-900 text-zinc-300 border border-zinc-800 hover:border-zinc-600 transition-colors">Date / Lounge</button>
+            <button type="button" data-occasion="Fine Dining / Formal" data-fmin="4" data-fmax="5" data-indoor-ac="false" class="style-chip occasion-chip px-3 py-1.5 rounded-full text-xs font-medium bg-zinc-900 text-zinc-300 border border-zinc-800 hover:border-zinc-600 transition-colors">Fine Dining / Formal</button>
           </div>
-          <h2 class="text-base font-semibold text-white">Style Me — Coming Soon</h2>
-          <p class="text-xs text-zinc-400 mt-2 leading-relaxed">
-            Weather-aware outfit recommendations based on your Home City, garment warmth, formality, and color roles will live here in Stage 2.
-          </p>
+        </div>
+
+        <!-- Step 2: Location & Timing -->
+        <div class="space-y-2.5">
+          <div class="flex items-center justify-between">
+            <p class="text-xs font-semibold uppercase tracking-wider text-zinc-400">2. Location &amp; Timing</p>
+            <div class="inline-flex rounded-full bg-zinc-900 border border-zinc-800 p-0.5 text-xs">
+              <button type="button" id="btn-local-yes" class="px-3 py-1 rounded-full font-medium bg-white text-zinc-950 transition-colors">Local: Yes</button>
+              <button type="button" id="btn-local-no" class="px-3 py-1 rounded-full font-medium text-zinc-400 hover:text-zinc-200 transition-colors">No</button>
+            </div>
+          </div>
+
+          <!-- Local: Timing Chips -->
+          <div id="style-local-panel" class="space-y-2">
+            <p id="style-home-city-hint" class="text-xs text-zinc-400">Using Home City from Settings</p>
+            <div id="chips-timing" class="flex flex-wrap gap-2">
+              <button type="button" data-timing="Right Now" class="style-chip timing-chip px-3 py-1.5 rounded-full text-xs font-medium bg-white text-zinc-950 border border-white transition-colors">Right Now</button>
+              <button type="button" data-timing="Tonight" class="style-chip timing-chip px-3 py-1.5 rounded-full text-xs font-medium bg-zinc-900 text-zinc-300 border border-zinc-800 hover:border-zinc-600 transition-colors">Tonight</button>
+              <button type="button" data-timing="Tomorrow" class="style-chip timing-chip px-3 py-1.5 rounded-full text-xs font-medium bg-zinc-900 text-zinc-300 border border-zinc-800 hover:border-zinc-600 transition-colors">Tomorrow</button>
+            </div>
+          </div>
+
+          <!-- Away: Destination City + Mode Chips -->
+          <div id="style-away-panel" class="hidden space-y-2.5">
+            <input
+              id="input-destination-city"
+              type="text"
+              placeholder="Destination City (e.g. Mumbai, Paris)"
+              class="w-full rounded-xl bg-zinc-900 border border-zinc-800 px-3 py-2 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-zinc-500"
+            />
+            <div id="chips-mode" class="flex flex-wrap gap-2">
+              <button type="button" data-mode="Single Outfit" class="style-chip mode-chip px-3 py-1.5 rounded-full text-xs font-medium bg-white text-zinc-950 border border-white transition-colors">Single Outfit</button>
+              <button type="button" data-mode="3-Day Capsule" class="style-chip mode-chip px-3 py-1.5 rounded-full text-xs font-medium bg-zinc-900 text-zinc-300 border border-zinc-800 hover:border-zinc-600 transition-colors">3-Day Capsule</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Step 3: Commute / Movement -->
+        <div class="space-y-2">
+          <p class="text-xs font-semibold uppercase tracking-wider text-zinc-400">3. Commute / Movement</p>
+          <div id="chips-commute" class="flex flex-wrap gap-2">
+            <button type="button" data-commute="Cab / Car" class="style-chip commute-chip px-3 py-1.5 rounded-full text-xs font-medium bg-white text-zinc-950 border border-white transition-colors">Cab / Car</button>
+            <button type="button" data-commute="Two-Wheeler / Bike" class="style-chip commute-chip px-3 py-1.5 rounded-full text-xs font-medium bg-zinc-900 text-zinc-300 border border-zinc-800 hover:border-zinc-600 transition-colors">Two-Wheeler / Bike</button>
+            <button type="button" data-commute="Lots of Walking" class="style-chip commute-chip px-3 py-1.5 rounded-full text-xs font-medium bg-zinc-900 text-zinc-300 border border-zinc-800 hover:border-zinc-600 transition-colors">Lots of Walking</button>
+          </div>
+        </div>
+
+        <!-- Step 4: Vibe -->
+        <div class="space-y-2">
+          <p class="text-xs font-semibold uppercase tracking-wider text-zinc-400">4. Vibe</p>
+          <div id="chips-vibe" class="flex flex-wrap gap-2">
+            <button type="button" data-vibe="Effortless & Neutral" class="style-chip vibe-chip px-3 py-1.5 rounded-full text-xs font-medium bg-white text-zinc-950 border border-white transition-colors">Effortless &amp; Neutral</button>
+            <button type="button" data-vibe="Sharp & Put-Together" class="style-chip vibe-chip px-3 py-1.5 rounded-full text-xs font-medium bg-zinc-900 text-zinc-300 border border-zinc-800 hover:border-zinc-600 transition-colors">Sharp &amp; Put-Together</button>
+            <button type="button" data-vibe="Bold / Statement" class="style-chip vibe-chip px-3 py-1.5 rounded-full text-xs font-medium bg-zinc-900 text-zinc-300 border border-zinc-800 hover:border-zinc-600 transition-colors">Bold / Statement</button>
+            <button type="button" data-vibe="Rotate My Closet" class="style-chip vibe-chip px-3 py-1.5 rounded-full text-xs font-medium bg-zinc-900 text-zinc-300 border border-zinc-800 hover:border-zinc-600 transition-colors">Rotate My Closet</button>
+          </div>
+        </div>
+
+        <!-- Step 5: Optional Extras -->
+        <div class="space-y-2.5">
+          <p class="text-xs font-semibold uppercase tracking-wider text-zinc-400">5. Optional Extras</p>
+          <div class="flex items-center gap-2">
+            <button
+              id="btn-pick-anchor"
+              type="button"
+              class="flex-1 text-left px-3.5 py-2.5 rounded-xl bg-zinc-900 border border-zinc-800 hover:border-zinc-600 text-xs font-medium text-zinc-200 transition-colors truncate"
+            >
+              Lock an Anchor Piece
+            </button>
+            <button
+              id="btn-clear-anchor"
+              type="button"
+              class="hidden px-3 py-2.5 rounded-xl bg-zinc-900 border border-zinc-800 text-xs text-zinc-400 hover:text-white"
+            >
+              Clear
+            </button>
+          </div>
+          <input
+            id="input-style-note"
+            type="text"
+            placeholder="Optional note (e.g. Need pockets, white sneakers...)"
+            class="w-full rounded-xl bg-zinc-900 border border-zinc-800 px-3 py-2 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-zinc-500"
+          />
+        </div>
+
+        <!-- Primary Action -->
+        <button
+          id="btn-run-prefilter"
+          type="button"
+          class="w-full py-3 rounded-xl bg-white text-zinc-950 font-semibold text-sm hover:bg-zinc-200 active:scale-[0.99] transition-all"
+        >
+          Check Weather &amp; Filter Wardrobe
+        </button>
+
+        <!-- Weather & Shortlist Preview -->
+        <div id="style-results-panel" class="hidden space-y-3 pt-1">
+          <div class="flex flex-wrap items-center gap-2">
+            <span id="weather-summary-pill" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-sky-500/15 text-sky-200 border border-sky-500/30"></span>
+            <span id="shortlist-count-pill" class="inline-flex items-center px-3 py-1 rounded-full text-xs font-medium bg-zinc-900 text-zinc-200 border border-zinc-700"></span>
+          </div>
+
+          <div id="weather-error-banner" class="hidden rounded-xl bg-amber-500/10 border border-amber-500/30 px-3.5 py-2.5 text-xs text-amber-200"></div>
+
+          <details class="rounded-2xl bg-zinc-900/80 border border-zinc-800 overflow-hidden">
+            <summary class="px-4 py-3 text-xs font-medium text-zinc-200 cursor-pointer select-none flex items-center justify-between">
+              <span>Debug Preview: Filtered JSON Shortlist</span>
+              <span id="debug-shortlist-badge" class="text-zinc-400"></span>
+            </summary>
+            <pre id="debug-shortlist-json" class="px-4 pb-4 pt-1 text-[11px] leading-relaxed text-zinc-300 overflow-x-auto max-h-72"></pre>
+          </details>
         </div>
       </section>
 
@@ -386,6 +497,17 @@
           Delete Garment
         </button>
       </div>
+    </div>
+  </div>
+
+  <!-- Anchor Piece Mini-Picker Modal -->
+  <div id="modal-anchor-picker" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center">
+    <div class="w-full max-w-md bg-zinc-950 border-t sm:border border-zinc-800 rounded-t-3xl sm:rounded-3xl max-h-[80vh] flex flex-col overflow-hidden">
+      <div class="flex items-center justify-between px-5 py-4 border-b border-zinc-800">
+        <h2 class="text-base font-semibold text-white">Lock an Anchor Piece</h2>
+        <button id="btn-close-anchor" type="button" class="text-zinc-400 hover:text-white text-sm font-medium px-2 py-1">Close</button>
+      </div>
+      <div id="anchor-picker-list" class="p-4 space-y-2 overflow-y-auto"></div>
     </div>
   </div>
 
